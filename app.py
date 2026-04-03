@@ -6,24 +6,24 @@ import matplotlib.pyplot as plt
 import os
 
 # ==========================================
-# 1. 页面与全局设置
+# 1. Page & Global Settings
 # ==========================================
-st.set_page_config(page_title="黑土地作物产量与施肥决策系统", layout="wide", page_icon="🌾")
+st.set_page_config(page_title="Crop Yield & Fertilizer Decision System", layout="wide", page_icon="🌾")
 
-# 设置中文字体，防止图表中文乱码 (适用于 Windows)
-plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei'] 
+# Use Times New Roman for all academic plots
+plt.rcParams['font.family'] = 'Times New Roman'
 plt.rcParams['axes.unicode_minus'] = False
 
 # ==========================================
-# 2. 动态加载 SVR 模型
+# 2. Dynamic Model Loading
 # ==========================================
-# 这里指向您刚才生成 pkl 文件的 SVR_Models 文件夹
+# Directory containing the SVR .pkl files
 MODEL_DIR = "SVR_Models"
 
 @st.cache_resource
 def load_model(crop_choice):
     try:
-        if crop_choice == "大豆 (Soybean)":
+        if crop_choice == "Soybean":
             model_path = os.path.join(MODEL_DIR, "svr_model_Soybean.pkl")
         else:
             model_path = os.path.join(MODEL_DIR, "svr_model_Maize.pkl")
@@ -31,69 +31,82 @@ def load_model(crop_choice):
         model = joblib.load(model_path)
         return model
     except FileNotFoundError:
-        st.error(f"未找到模型文件: {model_path}。请确认路径是否正确！")
+        st.error(f"Model file not found: {model_path}. Please check the directory structure.")
         return None
 
 # ==========================================
-# 3. 侧边栏：核心控制选项
+# 3. Sidebar: System Console
 # ==========================================
-st.sidebar.title("⚙️ 系统控制台")
-crop_type = st.sidebar.selectbox("选择目标作物", ["大豆 (Soybean)", "玉米 (Maize)"])
+st.sidebar.title("⚙️ System Console")
+crop_type = st.sidebar.selectbox("Select Target Crop", ["Soybean", "Maize"])
 
-# 根据选择动态加载模型
+# Dynamically load the corresponding model
 current_model = load_model(crop_type)
 
 st.sidebar.markdown("---")
-st.sidebar.subheader("🎯 核心功能选项")
-run_prediction = st.sidebar.button("计算预估产量")
-run_fertilizer = st.sidebar.button("生成下一季施肥方案")
+st.sidebar.subheader("🎯 Core Functions")
+run_prediction = st.sidebar.button("Calculate Estimated Yield")
+run_fertilizer = st.sidebar.button("Generate Fertilizer Plan")
 
 # ==========================================
-# 4. 主界面：参数输入区
+# 4. Main UI: Parameter Input Area
 # ==========================================
-st.title("🌾 东北黑土地产量预测与智能施肥系统")
+st.title("🌾 Black Soil Yield Prediction & Intelligent Fertilization System")
 st.markdown("""
-基于支持向量回归 (SVR) 算法构建。请输入当前地块的基础数据，系统将预测本季产量，并通过偏依赖分析提供下一季的最佳施肥策略。
+Built upon Support Vector Regression (SVR) optimized with GridSearchCV. Please input the baseline field data below to predict the current season's yield and obtain optimal fertilization strategies via partial dependence simulation.
 """)
 
-with st.expander("📝 必填项：田间基础参数与气象预期", expanded=True):
+with st.expander("📝 Required: Baseline Field Parameters & Meteorological Expectations", expanded=True):
     col1, col2, col3 = st.columns(3)
     
     with col1:
-        st.markdown("**🌱 土壤本底化验数据**")
-        ph = st.number_input("土壤 pH 值", min_value=4.0, max_value=10.0, value=8.5, step=0.1)
-        om = st.number_input("有机质 OM (g/kg)", min_value=0.0, max_value=100.0, value=15.0, step=0.5)
+        st.markdown("**🌱 Soil Background Data**")
+        ph = st.number_input("Soil pH", min_value=4.0, max_value=10.0, value=8.5, step=0.1)
+        om = st.number_input("Organic Matter (OM) (g/kg)", min_value=0.0, max_value=100.0, value=15.0, step=0.5)
         
     with col2:
-        st.markdown("**🧪 当前土壤速效养分**")
-        an = st.number_input("速效氮 AN (mg/kg)", min_value=0.0, max_value=300.0, value=90.0, step=1.0)
-        ap = st.number_input("速效磷 AP (mg/kg)", min_value=0.0, max_value=150.0, value=40.0, step=1.0)
-        ak = st.number_input("速效钾 AK (mg/kg)", min_value=0.0, max_value=300.0, value=170.0, step=1.0)
+        st.markdown("**🧪 Current Available Nutrients**")
+        an = st.number_input("Available Nitrogen (AN) (mg/kg)", min_value=0.0, max_value=300.0, value=90.0, step=1.0)
+        ap = st.number_input("Available Phosphorus (AP) (mg/kg)", min_value=0.0, max_value=150.0, value=40.0, step=1.0)
+        ak = st.number_input("Available Potassium (AK) (mg/kg)", min_value=0.0, max_value=300.0, value=170.0, step=1.0)
         
     with col3:
-        st.markdown("**🌤️ 气象与管理因素**")
-        temp = st.number_input("生育期均温 (°C)", min_value=10.0, max_value=30.0, value=19.2, step=0.1)
-        precip = st.number_input("生育期降水 (mm)", min_value=10.0, max_value=1000.0, value=30.0, step=1.0)
-        density = st.number_input("种植密度 (株/公顷)", min_value=10000, max_value=300000, value=180000 if crop_type == "大豆 (Soybean)" else 60000, step=1000)
+        st.markdown("**🌤️ Meteorological & Management**")
+        temp = st.number_input("Mean Temperature (°C)", min_value=10.0, max_value=30.0, value=19.2, step=0.1)
+        precip = st.number_input("Total Precipitation (mm)", min_value=10.0, max_value=1000.0, value=30.0, step=1.0)
+        density = st.number_input("Planting Density (plants/ha)", min_value=10000, max_value=300000, value=180000 if crop_type == "Soybean" else 60000, step=1000)
 
-with st.expander("🛠️ 可选项：高级辅助参数 (选填)"):
+with st.expander("🛠️ Optional: Advanced Auxiliary Parameters"):
     col4, col5, col6 = st.columns(3)
     with col4:
-        tn = st.number_input("全氮 TN (%)", min_value=0.0, max_value=1.0, value=0.16, step=0.01)
+        tn = st.number_input("Total Nitrogen (TN) (%)", min_value=0.0, max_value=1.0, value=0.16, step=0.01)
     with col5:
-        tp = st.number_input("全磷 TP (%)", min_value=0.0, max_value=1.0, value=0.14, step=0.01)
+        tp = st.number_input("Total Phosphorus (TP) (%)", min_value=0.0, max_value=1.0, value=0.14, step=0.01)
     with col6:
-        tk = st.number_input("全钾 TK (%)", min_value=0.0, max_value=5.0, value=2.4, step=0.1)
-        rotation = st.selectbox("轮作类型", [0, 1, 2, 3], index=2, help="0:连作, 1-3:不同轮作模式")
+        tk = st.number_input("Total Potassium (TK) (%)", min_value=0.0, max_value=5.0, value=2.4, step=0.1)
+        
+        # English mapping for rotation types
+        rotation_mapping = {
+            0: "Continuous cropping",
+            1: "Soybean-Maize rotation",
+            2: "Maize-Soybean rotation",
+            3: "Fallow or other patterns"
+        }
+        rotation = st.selectbox(
+            "Rotation Type", 
+            options=[0, 1, 2, 3], 
+            index=2, 
+            format_func=lambda x: rotation_mapping[x], 
+            help="Select the actual rotation pattern of the current field."
+        )
 
 # ==========================================
-# 5. 后台逻辑：构建输入特征矩阵
+# 5. Backend Logic: Build Feature Matrix
 # ==========================================
 def build_feature_df():
-    # 注意：这里的列名必须和 SVR 训练时清洗后的列名完全一致！
-    density_col_name = 'Plant number per ha' if crop_type == "大豆 (Soybean)" else 'Crop number per ha'
+    # Ensure column names exactly match the training data
+    density_col_name = 'Plant number per ha' if crop_type == "Soybean" else 'Crop number per ha'
     
-    # 兼容处理：如果数据集中大豆的密度列叫 'Plant number per mu'，请在这里手动修改替换
     features = {
         'Rotation type': [rotation],
         'Temperature': [temp],
@@ -109,34 +122,31 @@ def build_feature_df():
         density_col_name: [density]
     }
     
-    # 为了防止模型因为输入列名和训练列名顺序不一致报错，最好转化为 Numpy 数组输入
-    # 或者确保这里的字典顺序就是数据库里从左到右的顺序
     return pd.DataFrame(features)
 
 input_df = build_feature_df()
 
 # ==========================================
-# 6. 模块一：产量预测
+# 6. Module I: Yield Prediction
 # ==========================================
 if run_prediction:
     if current_model is not None:
-        with st.spinner('模型正在基于黑土地本底数据计算中...'):
-            # 使用 .values 规避特征名称不完全匹配的警告
+        with st.spinner('Calculating based on baseline data...'):
             pred_yield = current_model.predict(input_df.values)[0]
             
-            st.success("计算完成！")
-            st.metric(label=f"🏆 预测 {crop_type} 产量", value=f"{pred_yield:.2f} kg/ha")
-            st.info("💡 提示：如需探寻提高产量的最佳干预手段，请点击左侧的“生成下一季施肥方案”。")
+            st.success("Calculation Complete!")
+            st.metric(label=f"🏆 Predicted {crop_type} Yield", value=f"{pred_yield:.2f} kg/ha")
+            st.info("💡 Tip: To explore the best intervention for yield improvement, click 'Generate Fertilizer Plan' on the sidebar.")
 
 # ==========================================
-# 7. 模块二：下一季施肥指导 (动态模拟)
+# 7. Module II: Fertilizer Guidance (Simulation)
 # ==========================================
 if run_fertilizer:
     if current_model is not None:
-        st.markdown("### 📊 下一季速效氮 (AN) 追施模拟曲线")
-        st.write("系统正在通过保持其他环境和土壤条件不变，模拟不同施肥量下的产量响应曲线...")
+        st.markdown("### 📊 Next-Season Available Nitrogen (AN) Simulation Curve")
+        st.write("Simulating yield response across different fertilization rates while keeping other environmental and soil conditions constant...")
         
-        # 模拟氮肥(AN)从当前值的 40% 变化到 200%
+        # Simulate AN from 40% to 200% of current value
         an_test_values = np.linspace(an * 0.4, an * 2.0, 50)
         simulated_yields = []
         
@@ -150,23 +160,23 @@ if run_fertilizer:
         max_yield = simulated_yields[best_idx]
         
         fig, ax = plt.subplots(figsize=(8, 4))
-        ax.plot(an_test_values, simulated_yields, label='产量响应曲线', color='#2ca02c', linewidth=2.5)
-        ax.axvline(x=an, color='gray', linestyle='--', label=f'当前水平 ({an:.1f})')
-        ax.axvline(x=best_an, color='red', linestyle='--', label=f'理论最优 ({best_an:.1f})')
+        ax.plot(an_test_values, simulated_yields, label='Yield Response', color='#2ca02c', linewidth=2.5)
+        ax.axvline(x=an, color='gray', linestyle='--', label=f'Current ({an:.1f})')
+        ax.axvline(x=best_an, color='red', linestyle='--', label=f'Optimal ({best_an:.1f})')
         ax.scatter([best_an], [max_yield], color='red', s=80, zorder=5)
         
-        ax.set_title(f"{crop_type} 氮肥施用量与预测产量的关系", fontsize=14, fontweight='bold')
-        ax.set_xlabel("土壤速效氮 AN (mg/kg)", fontsize=12)
-        ax.set_ylabel("预测产量 (kg/ha)", fontsize=12)
+        ax.set_title(f"{crop_type} Yield vs. Available Nitrogen (AN)", fontsize=14, fontweight='bold')
+        ax.set_xlabel("Available Nitrogen (mg/kg)", fontsize=12)
+        ax.set_ylabel("Predicted Yield (kg/ha)", fontsize=12)
         ax.legend()
         ax.grid(alpha=0.3)
         
         st.pyplot(fig)
         
-        st.markdown("### 👨‍🌾 农技指导建议")
-        if best_an > an * 1.05: # 给 5% 的缓冲容错率
-            st.warning(f"**建议增施氮肥**：当前速效氮为 {an} mg/kg，模型显示当土壤速效氮达到 **{best_an:.1f} mg/kg** 时，产量可达峰值 ({max_yield:.1f} kg/ha)。下一季可考虑适当增加底肥或追施氮肥。")
+        st.markdown("### 👨‍🌾 Agricultural Guidance & Recommendations")
+        if best_an > an * 1.05:
+            st.warning(f"**Increase Nitrogen Application:** The current AN is {an} mg/kg. The model indicates that peak yield ({max_yield:.1f} kg/ha) can be achieved when soil AN reaches **{best_an:.1f} mg/kg**. Consider increasing nitrogen fertilizer for the next season.")
         elif best_an < an * 0.95:
-            st.success(f"**建议减量控氮**：当前存在养分过剩或拮抗风险！模型显示最佳速效氮水平约为 **{best_an:.1f} mg/kg**。下一季可减少氮肥投入，降低成本并保护黑土地生态。")
+            st.success(f"**Reduce Nitrogen Application:** Potential nutrient excess or antagonism detected. The model shows the optimal AN level is around **{best_an:.1f} mg/kg**. Consider reducing nitrogen inputs to lower costs and protect the black soil ecosystem.")
         else:
-            st.info("**保持现状**：当前的氮肥水平已经处于模型预测的理想范围内，建议下一季维持现有施肥方案。")
+            st.info("**Maintain Current Level:** The current nitrogen level is within the ideal range predicted by the model. It is recommended to maintain the existing fertilization strategy.")
